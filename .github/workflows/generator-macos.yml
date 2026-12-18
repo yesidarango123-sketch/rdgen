@@ -58,6 +58,7 @@ jobs:
   build-for-macos:
     name: ${{ matrix.job.target }}
     runs-on: ${{ matrix.job.os }}
+    timeout-minutes: 90
     needs: [generate-bridge, setup]
     strategy:
       fail-fast: false
@@ -402,13 +403,16 @@ jobs:
           python themeColors.py
           
       - name: Install build runtime
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: |
-          brew install llvm create-dmg
+          timeout 1800 brew install llvm create-dmg
           # pkg-config is handled in a separate step, because it may be already installed by `macos-latest`(14.7.1) runner
           if command -v pkg-config &>/dev/null; then
               echo "pkg-config is already installed"
           else
-              brew install pkg-config
+              timeout 600 brew install pkg-config
           fi
 
       - name: Install NASM
@@ -661,7 +665,7 @@ jobs:
           APP=$(find ./flutter/build/macos/Build/Products/Release -maxdepth 1 -name "*.app" | head -n 1)
           echo "App bundle: $APP"
           # load_custom_client() on macOS looks in <Contents/MacOS>/../Resources,
-          # i.e. Contents/Resources/custom_.txt — not next to the executable.
+          # i.e. Contents/Resources/custom_.txt ÔÇö not next to the executable.
           mkdir -p "$APP/Contents/Resources"
           echo -n '${{ env.custom }}' > "$APP/Contents/Resources/custom_.txt"
           ls -l "$APP/Contents/Resources/custom_.txt"
