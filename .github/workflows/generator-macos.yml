@@ -64,14 +64,23 @@ jobs:
       fail-fast: false
       matrix:
         job:
-          - {
-              target: x86_64-apple-darwin,
-              os: macos-26-intel, #macos-latest or macos-14 use M1 now, https://docs.github.com/en/actions/using-github-hosted-runners/about-github-hosted-runners/about-github-hosted-runners#:~:text=14%20GB-,macos%2Dlatest%20or%20macos%2D14,-The%20macos%2Dlatestlabel
-              extra-build-args: "",
-              extra-cargo-features: "",
-              arch: x86_64,
-              vcpkg-triplet: x64-osx,
-            }
+          # x86_64-apple-darwin (Intel) deshabilitado 2026-12-18: Homebrew ya no publica
+          # binarios precompilados para macOS Intel ("Apple have dropped Intel x86_64
+          # support... GitHub Actions are dropping macOS Intel x86_64 runners in 2027"),
+          # asi que "brew install llvm" compila desde el codigo fuente toda la cadena de
+          # dependencias (cmake, openssl, python, z3, llvm...) y supera las 6h de limite
+          # de GitHub Actions sin terminar. No es un error del workflow: es el costo real
+          # de seguir soportando una plataforma que Apple/Homebrew/GitHub ya retiraron.
+          # Reactivar quitando este comentario solo si hay horas de sobra para dejarlo
+          # compilando sin limite de tiempo.
+          # - {
+          #     target: x86_64-apple-darwin,
+          #     os: macos-26-intel,
+          #     extra-build-args: "",
+          #     extra-cargo-features: "",
+          #     arch: x86_64,
+          #     vcpkg-triplet: x64-osx,
+          #   }
           - {
               target: aarch64-apple-darwin,
               os: macos-26,
