@@ -1,0 +1,29 @@
+name: Auto-retry macOS build (GitHub capacity)
+on:
+  workflow_run:
+    workflows: ["Custom macOS Client Generator"]
+    types: [completed]
+permissions:
+  actions: write
+jobs:
+  check-and-retry:
+    runs-on: ubuntu-latest
+        if: (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'cancelled') && github.event.workflow_run.head_branch == 'master'
+    steps:
+      - name: Inspect aarch64 job and retry only on capacity cancellation
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          curl -s -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=50" -o jobs.json
+          node -e "const fs=require('fs');const d=JSON.parse(fs.readFileSync('jobs.json','utf8'));const j=d.jobs.find(x=>x.name==='aarch64-apple-darwin');console.log(j?j.conclusion:'NOT_FOUND');" > conclusion.txt
+          conclusion=$(cat conclusion.txt)
+          echo "aarch64-apple-darwin conclusion: $conclusion"
+          if [ "$conclusion" = "cancelled" ]; then
+            echo "Capacity cancellation detected; re-dispatching generator-macos.yml"
+            curl -s -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/actions/workflows/generator-macos.yml/dispatches" -d '{"ref":"master","inputs":{"version":"master","zip_url":"{\"url\": \"https://panel.clicpc.com/panel/rdgen\", \"file\": \"clicpc.zip\"}","app_version":""}}'
+          else
+            echo "::warning::aarch64-apple-darwin finished with conclusion '$conclusion' (not capacity-related). Needs human review: $RUN_URL"
+          fi
