@@ -18,9 +18,14 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           curl -s -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/actions/workflows/generator-macos.yml/runs?per_page=1" -o latest.json
-          node -e "const fs=require('fs');const d=JSON.parse(fs.readFileSync('latest.json','utf8'));const r=d.workflow_runs[0];console.log(r.id+'|'+r.status+'|'+r.conclusion);" > latest_info.txt
+          node -e "const fs=require('fs');const d=JSON.parse(fs.readFileSync('latest.json','utf8'));const r=(d.workflow_runs&&d.workflow_runs[0])||null;console.log(r?(r.id+'|'+r.status+'|'+r.conclusion):'NONE|NONE|NONE');" > latest_info.txt
           IFS='|' read -r RUN_ID STATUS CONCLUSION < latest_info.txt
           echo "latest macOS run: id=$RUN_ID status=$STATUS conclusion=$CONCLUSION"
+          if [ "$RUN_ID" = "NONE" ]; then
+            echo "No previous run found for generator-macos.yml; dispatching a fresh build."
+            curl -s -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/actions/workflows/generator-macos.yml/dispatches" -d '{"ref":"master","inputs":{"version":"master","zip_url":"{\"url\": \"https://panel.clicpc.com/panel/rdgen\", \"file\": \"clicpc.zip\"}","app_version":""}}'
+            exit 0
+          fi
           if [ "$STATUS" != "completed" ]; then
             echo "A build is already queued or running; nothing to do."
             exit 0
