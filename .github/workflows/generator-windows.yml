@@ -607,6 +607,12 @@ jobs:
             Write-Host "Error: printer-adapter folder not found in repository."
           }
 
+      - name: Diseno ClicPC
+        shell: bash
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/.github/patches/clicpc_diseno.py" -o clicpc_diseno.py
+          python clicpc_diseno.py .
+
       - name: Build rustdesk
         run: |
           # Windows: build RustDesk
