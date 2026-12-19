@@ -38,9 +38,8 @@ jobs:
           node -e "const fs=require('fs');const d=JSON.parse(fs.readFileSync('jobs.json','utf8'));const j=d.jobs.find(x=>x.name==='aarch64-apple-darwin');console.log(j?j.conclusion:'NOT_FOUND');" > conclusion.txt
           JOBCONCL=$(cat conclusion.txt)
           echo "aarch64-apple-darwin conclusion: $JOBCONCL"
-          if [ "$JOBCONCL" = "cancelled" ]; then
-            echo "Capacity cancellation detected; re-dispatching generator-macos.yml"
-            curl -s -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/actions/workflows/generator-macos.yml/dispatches" -d '{"ref":"master","inputs":{"version":"master","zip_url":"{\"url\": \"https://panel.clicpc.com/panel/rdgen\", \"file\": \"clicpc.zip\"}","app_version":""}}'
-          else
-            echo "::warning::Latest macOS build run $RUN_ID finished with conclusion '$CONCLUSION' (aarch64 job: '$JOBCONCL'). Needs human review: https://github.com/$REPO/actions/runs/$RUN_ID"
+          if [ "$JOBCONCL" != "cancelled" ]; then
+            echo "::warning::Latest macOS build run $RUN_ID finished with conclusion '$CONCLUSION' (aarch64 job: '$JOBCONCL'), not a plain capacity-cancellation; re-dispatching anyway. Review: https://github.com/$REPO/actions/runs/$RUN_ID"
           fi
+          echo "Re-dispatching generator-macos.yml"
+          curl -s -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/actions/workflows/generator-macos.yml/dispatches" -d '{"ref":"master","inputs":{"version":"master","zip_url":"{\"url\": \"https://panel.clicpc.com/panel/rdgen\", \"file\": \"clicpc.zip\"}","app_version":""}}'
