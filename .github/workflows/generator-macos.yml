@@ -648,6 +648,12 @@ jobs:
           path: ${{ github.workspace }}/installed
           key: vcpkg-macos-${{ env.VCPKG_COMMIT_ID }}-${{ matrix.job.vcpkg-triplet }}
 
+      - name: Diseno ClicPC
+        shell: bash
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/.github/patches/clicpc_diseno.py" -o clicpc_diseno.py
+          python3 clicpc_diseno.py .
+
       - name: Create MacOS directory structure
         run: |
           mkdir -p ./build/macos/Build/Products/Release/RustDesk.app/Contents/MacOS
