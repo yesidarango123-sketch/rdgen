@@ -1,7 +1,7 @@
 name: Auto-retry macOS build (GitHub capacity)
 on:
   schedule:
-    - cron: '0 */3 * * *' 
+    - cron: '0 * * * *'
   workflow_run:
     workflows: ["Custom macOS Client Generator"]
     types: [completed]
