@@ -46,9 +46,35 @@ env:
 
 jobs:
   setup:
-    uses: ./.github/workflows/fetch-encrypted-secrets.yml
-    with:
-      zip_url_json: ${{ inputs.zip_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download zip (with panel token)
+        env:
+          ZIP_URL_JSON: ${{ inputs.zip_url }}
+          RDGEN_TOKEN: ${{ secrets.RDGEN_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, time, requests
+          d = json.loads(os.environ['ZIP_URL_JSON'])
+          url = f"{d['url']}/get_zip?filename={d['file']}"
+          tok = os.environ.get('RDGEN_TOKEN')
+          for a in range(5):
+              try:
+                  print(f"Downloading (Attempt {a + 1})...")
+                  r = requests.get(url, timeout=20, auth=('rdgen', tok) if tok else None)
+                  r.raise_for_status()
+                  open('secrets.zip', 'wb').write(r.content)
+                  break
+              except Exception as e:
+                  if a < 4: time.sleep(5 * (2 ** a))
+                  else: raise
+          PY
+      - name: Upload Encrypted Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: encrypted-secrets-zip
+          path: secrets.zip
+          retention-days: 1
 
   generate-bridge:
     uses: ./.github/workflows/bridge.yml
@@ -470,6 +496,8 @@ jobs:
         if: ${{ env.iconlink_url != 'false' }}
         continue-on-error: false
         shell: bash
+        env:
+          RDGEN_TOKEN: ${{ secrets.RDGEN_TOKEN }}
         run: |
           # Create all necessary directories first
           mkdir -p ./res
@@ -479,10 +507,10 @@ jobs:
           mkdir -p ./rustdesk/data/flutter_assets/assets
 
           # Download icon using curl with additional SSL options
-          curl -k -L --tlsv1.2 --proto =https --ssl-reqd \
+          curl -k -L --tlsv1.2 --proto =https --ssl-reqd -u "rdgen:$RDGEN_TOKEN" \
             -H "User-Agent: Mozilla/5.0" \
             "${{ env.iconlink_url }}/get_png?filename=${{ env.iconlink_file }}&uuid=${{ env.iconlink_uuid }}" \
-            -o ./res/icon.png || wget --no-check-certificate -O ./res/icon.png "${{ env.iconlink_url }}/get_png?filename=${{ env.iconlink_file }}&uuid=${{ env.iconlink_uuid }}"
+            -o ./res/icon.png || wget --no-check-certificate --user=rdgen --password="$RDGEN_TOKEN" -O ./res/icon.png "${{ env.iconlink_url }}/get_png?filename=${{ env.iconlink_file }}&uuid=${{ env.iconlink_uuid }}"
 
           # Backup existing files (if they exist)
           [ -f "./res/32x32.png" ] && mv ./res/32x32.png ./res/32x32.png.bak
@@ -727,14 +755,16 @@ jobs:
         if: ${{ env.logolink_url != 'false' }}
         continue-on-error: false
         shell: bash
+        env:
+          RDGEN_TOKEN: ${{ secrets.RDGEN_TOKEN }}
         run: |
           ASSETS_DIR="build/macos/Build/Products/Release/RustDesk.app/Contents/Frameworks/App.framework/Versions/Current/Resources/flutter_assets/assets"
           mkdir -p "$ASSETS_DIR"
-          curl -k -L --tlsv1.2 --proto =https --ssl-reqd \
+          curl -k -L --tlsv1.2 --proto =https --ssl-reqd -u "rdgen:$RDGEN_TOKEN" \
             -H "User-Agent: Mozilla/5.0" \
             "${{ env.logolink_url }}/get_png?filename=${{ env.logolink_file }}&uuid=${{ env.logolink_uuid }}" \
             -o "$ASSETS_DIR/logo.png" || \
-          wget --no-check-certificate \
+          wget --no-check-certificate --user=rdgen --password="$RDGEN_TOKEN" \
             -O "$ASSETS_DIR/logo.png" \
             "${{ env.logolink_url }}/get_png?filename=${{ env.logolink_file }}&uuid=${{ env.logolink_uuid }}"
 
